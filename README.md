@@ -41,15 +41,15 @@ Vitest · Supertest · React Testing Library · Vercel
 
 ```
 backend/
-  api/index.ts            Vercel serverless entry (exports the Express app)
   prisma/                 schema, migrations, dev seed, seed-prod
   src/
+    app.ts                Express app (Vercel service entry)
     config controllers middleware routes utils validators errors swagger
   tests/                  billing, auth, rbac, entry-exit, concurrency
 frontend/
   src/
     components (ui, layout, receipts) context lib pages routes types
-  vercel.json             SPA rewrites + asset caching
+vercel.json               Services: backend (/api, /health) + frontend (SPA)
 ```
 
 ---
@@ -109,8 +109,8 @@ cd frontend && npm test     # 12 tests (formatting, login, landing, API errors)
 
 The root `vercel.json` deploys both apps as **services** in one project with one domain:
 
-- `backend/` → **backend** service (Node runtime, entry `api/index.ts`), public at `/api/*` and `/health`.
-- `frontend/` → **frontend** service (Vite SPA), public at `/*`.
+- `backend/` → **backend** service (Express framework, entry `src/app.ts`), public at `/api/*` and `/health`.
+- `frontend/` → **frontend** service (Vite SPA), public at `/*`, with SPA rewrites for deep links.
 
 Import the **repository root** (leave Root Directory empty) so Vercel reads the root `vercel.json`.
 
