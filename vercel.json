@@ -8,11 +8,7 @@
       "buildCommand": "npx prisma generate && npm run build",
       "functions": {
         "api/index.ts": {
-          "includeFiles": [
-            "node_modules/.prisma/**",
-            "node_modules/@prisma/client/**",
-            "prisma/schema.prisma"
-          ]
+          "includeFiles": "{node_modules/.prisma/**,node_modules/@prisma/client/**,prisma/schema.prisma}"
         }
       }
     },
