@@ -109,7 +109,7 @@ cd frontend && npm test     # 12 tests (formatting, login, landing, API errors)
 
 The root `vercel.json` deploys both apps as **services** in one project with one domain:
 
-- `backend/` → **backend** service (Express, entry `src/app.ts`), public at `/api/*` and `/health`.
+- `backend/` → **backend** service (Node runtime, entry `api/index.ts`), public at `/api/*` and `/health`.
 - `frontend/` → **frontend** service (Vite SPA), public at `/*`.
 
 Import the **repository root** (leave Root Directory empty) so Vercel reads the root `vercel.json`.
@@ -127,7 +127,7 @@ Environment variables (Project → Settings → Environment Variables):
 
 `VITE_API_URL` is not required in services mode — the browser calls the same-origin `/api` rewrite. Local `npm run dev` still uses the Vite proxy (`/api` → `http://localhost:5000`, override with `BACKEND_DEV_URL`); under `vercel dev`, Vercel routes `/api` to the backend service.
 
-The backend service build runs `npx prisma generate && npm run build`. Apply migrations once against Neon (not during the build):
+The backend service build runs `npx prisma generate`; Vercel's Node runtime compiles the TypeScript entry. The backend pins Node 22.x via `engines` because Prisma 5.19 targets Node 20/22 (Vercel's default is newer). Apply migrations once against Neon (not during the build):
 
 ```bash
 cd backend

@@ -3,9 +3,14 @@
   "services": {
     "backend": {
       "root": "backend/",
-      "framework": "express",
-      "entrypoint": "src/app.ts",
-      "buildCommand": "npx prisma generate && npm run build"
+      "runtime": "nodejs22.x",
+      "entrypoint": "api/index.ts",
+      "buildCommand": "npx prisma generate",
+      "functions": {
+        "api/index.ts": {
+          "includeFiles": "{node_modules/.prisma/**,node_modules/@prisma/client/**,prisma/schema.prisma}"
+        }
+      }
     },
     "frontend": {
       "root": "frontend/",

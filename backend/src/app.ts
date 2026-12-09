@@ -3,7 +3,6 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import swaggerUi from "swagger-ui-express";
-import openapi from "./swagger/openapi.json";
 import { requestLogger } from "./middleware/logger";
 import { errorHandler, notFoundHandler } from "./errors/handler";
 import { apiLimiter, authLimiter } from "./middleware/rateLimit";
@@ -35,8 +34,18 @@ app.use(requestLogger);
 // Health check
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
-// API documentation
-app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi));
+// API documentation. Loaded defensively so a packaging issue with the spec
+// asset can never take down the whole function at startup.
+try {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const openapi = require("./swagger/openapi.json");
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(openapi));
+} catch (error) {
+  console.error("[SmartPark] API docs unavailable:", error);
+  app.get("/api/docs", (_req, res) =>
+    res.status(503).json({ success: false, error: { message: "API docs are unavailable" } })
+  );
+}
 
 // API Routes
 app.use("/api/auth", authRoutes);
