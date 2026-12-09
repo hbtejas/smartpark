@@ -109,7 +109,7 @@ cd frontend && npm test     # 12 tests (formatting, login, landing, API errors)
 
 The root `vercel.json` deploys both apps as **services** in one project with one domain:
 
-- `backend/` → **backend** service (Express, entry `api/index.ts`), public at `/api/*` and `/health`.
+- `backend/` → **backend** service (Express, entry `src/app.ts`), public at `/api/*` and `/health`.
 - `frontend/` → **frontend** service (Vite SPA), public at `/*`.
 
 Import the **repository root** (leave Root Directory empty) so Vercel reads the root `vercel.json`.
