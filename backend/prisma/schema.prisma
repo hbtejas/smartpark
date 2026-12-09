@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+enum VehicleType {
+  CAR
+  BIKE
+  BUS
+  TRUCK
+}
+
+enum SlotStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  MAINTENANCE
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum RoundingPolicy {
+  CEIL_TO_HOUR
+  PER_MINUTE
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         Role          @default(STAFF)
+  isActive     Boolean       @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  activityLogs ActivityLog[]
+
+  @@index([role])
+}
+
+model Vehicle {
+  id                 String           @id @default(uuid())
+  registrationNumber String           @unique
+  type               VehicleType
+  ownerName          String
+  ownerPhone         String
+  description        String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  sessions           ParkingSession[]
+
+  @@index([type])
+  @@index([registrationNumber])
+}
+
+model ParkingSlot {
+  id          String           @id @default(uuid())
+  slotNumber  String
+  floor       String
+  category    String           @default("Standard")
+  vehicleType VehicleType
+  status      SlotStatus       @default(AVAILABLE)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  sessions    ParkingSession[]
+
+  @@unique([floor, slotNumber])
+  @@index([status])
+  @@index([vehicleType, status])
+}
+
+model ParkingSession {
+  id                String        @id @default(uuid())
+  vehicleId         String
+  slotId            String
+  vehicle           Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  slot              ParkingSlot   @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  entryAt           DateTime      @default(now())
+  exitAt            DateTime?
+  durationMinutes   Int?
+  appliedHourlyRate Decimal         @db.Decimal(10, 2)
+  minimumCharge     Decimal         @db.Decimal(10, 2)
+  gracePeriodMinutes Int            @default(0)
+  roundingPolicy    RoundingPolicy  @default(CEIL_TO_HOUR)
+  maxDailyCharge    Decimal?        @db.Decimal(10, 2)
+  totalFee          Decimal?        @db.Decimal(10, 2)
+  status            SessionStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  payment           Payment?
+
+  @@index([status])
+  @@index([vehicleId, status])
+  @@index([slotId, status])
+  @@index([entryAt])
+}
+
+model ParkingRate {
+  id                  String         @id @default(uuid())
+  vehicleType         VehicleType    @unique
+  hourlyRate          Decimal        @db.Decimal(10, 2)
+  minimumCharge       Decimal        @db.Decimal(10, 2)
+  gracePeriodMinutes  Int            @default(0)
+  maxDailyCharge      Decimal?       @db.Decimal(10, 2)
+  roundingPolicy      RoundingPolicy @default(CEIL_TO_HOUR)
+  effectiveFrom       DateTime       @default(now())
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  sessionId      String        @unique
+  amount         Decimal       @db.Decimal(10, 2)
+  method         PaymentMethod @default(CASH)
+  status         PaymentStatus @default(PENDING)
+  transactionRef String?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  session        ParkingSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([paidAt])
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ParkingSettings {
+  id                  String   @id @default("singleton")
+  lotName             String   @default("SmartPark Parking Lot")
+  address             String   @default("")
+  contactEmail        String   @default("")
+  contactPhone        String   @default("")
+  totalFloors         Int      @default(1)
+  currency            String   @default("INR")
+  timezone            String   @default("Asia/Kolkata")
+  receiptFooter       String   @default("Thank you for parking with SmartPark!")
+  gracePeriodMinutes  Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}

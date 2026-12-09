@@ -1,0 +1,158 @@
+{
+  "$schema": "https://openapi.programming-hero.com",
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SmartPark API",
+    "version": "1.0.0",
+    "description": "Smart parking lot management REST API. Authentication uses HttpOnly cookies: POST /api/auth/login sets access_token and refresh_token; use POST /api/auth/refresh to rotate."
+  },
+  "servers": [{ "url": "http://localhost:5000" }],
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": { "type": "apiKey", "in": "cookie", "name": "access_token" }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "error": {
+            "type": "object",
+            "properties": {
+              "message": { "type": "string" },
+              "code": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [{ "cookieAuth": [] }],
+  "paths": {
+    "/health": {
+      "get": { "summary": "Health check", "security": [], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Sign in",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Authenticated" }, "401": { "description": "Invalid credentials" } }
+      }
+    },
+    "/api/auth/refresh": { "post": { "summary": "Rotate access and refresh tokens", "responses": { "200": { "description": "Refreshed" }, "401": { "description": "No valid refresh token" } } } },
+    "/api/auth/logout": { "post": { "summary": "Clear auth cookies", "responses": { "200": { "description": "Logged out" } } } },
+    "/api/auth/me": { "get": { "summary": "Current user", "responses": { "200": { "description": "User" }, "401": { "description": "Unauthorized" } } } },
+    "/api/dashboard/stats": { "get": { "summary": "Dashboard statistics", "responses": { "200": { "description": "Stats" } } } },
+    "/api/dashboard/revenue": { "get": { "summary": "Revenue series", "parameters": [{ "name": "period", "in": "query", "schema": { "type": "string", "enum": ["day", "week", "month", "year"] } }], "responses": { "200": { "description": "Revenue by day" } } } },
+    "/api/dashboard/vehicle-activity": { "get": { "summary": "Entries and exits per day", "responses": { "200": { "description": "Activity" } } } },
+    "/api/dashboard/occupancy": { "get": { "summary": "Occupancy by vehicle type", "responses": { "200": { "description": "Occupancy" } } } },
+    "/api/vehicles": {
+      "get": { "summary": "List vehicles", "parameters": [{ "name": "search", "in": "query", "schema": { "type": "string" } }, { "name": "type", "in": "query", "schema": { "type": "string", "enum": ["CAR", "BIKE", "BUS", "TRUCK"] } }, { "name": "page", "in": "query", "schema": { "type": "integer" } }, { "name": "pageSize", "in": "query", "schema": { "type": "integer" } }], "responses": { "200": { "description": "Paginated vehicles" } } },
+      "post": { "summary": "Register vehicle (admin)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/api/vehicles/{id}": {
+      "get": { "summary": "Vehicle detail", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Vehicle" } } },
+      "put": { "summary": "Update vehicle (admin)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated" } } },
+      "delete": { "summary": "Delete vehicle (admin)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Deleted" } } }
+    },
+    "/api/vehicles/{id}/history": { "get": { "summary": "Completed sessions for a vehicle", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "History" } } } },
+    "/api/parking-slots": {
+      "get": { "summary": "List slots", "parameters": [{ "name": "floor", "in": "query", "schema": { "type": "string" } }, { "name": "status", "in": "query", "schema": { "type": "string" } }, { "name": "vehicleType", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "description": "Slots" } } },
+      "post": { "summary": "Create slot (admin)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/api/parking-slots/{id}": {
+      "get": { "summary": "Slot detail", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Slot" } } },
+      "put": { "summary": "Update slot (admin)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated" } } },
+      "delete": { "summary": "Delete slot (admin)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Deleted" } } }
+    },
+    "/api/parking-sessions/entry": {
+      "post": {
+        "summary": "Check a vehicle in and allocate a slot atomically",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["registrationNumber", "vehicleType"],
+                "properties": {
+                  "registrationNumber": { "type": "string" },
+                  "vehicleType": { "type": "string", "enum": ["CAR", "BIKE", "BUS", "TRUCK"] },
+                  "ownerName": { "type": "string" },
+                  "ownerPhone": { "type": "string" },
+                  "slotId": { "type": "string", "format": "uuid" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Session created" },
+          "409": { "description": "Vehicle already active or lot full" }
+        }
+      }
+    },
+    "/api/parking-sessions/{id}/exit": {
+      "post": {
+        "summary": "Check a vehicle out, bill, pay and release the slot atomically",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paymentMethod": { "type": "string", "enum": ["CASH", "UPI", "CARD", "OTHER"] },
+                  "transactionRef": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Exit + payment" }, "400": { "description": "Not active" } }
+      }
+    },
+    "/api/parking-sessions/{id}/preview": { "get": { "summary": "Fee preview for an active session", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Duration and fee" } } } },
+    "/api/parking-sessions": { "get": { "summary": "List sessions", "parameters": [{ "name": "status", "in": "query", "schema": { "type": "string", "enum": ["ACTIVE", "COMPLETED"] } }, { "name": "search", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "description": "Sessions" } } } },
+    "/api/parking-sessions/active": { "get": { "summary": "Active sessions", "responses": { "200": { "description": "Active" } } } },
+    "/api/payments": {
+      "get": { "summary": "List payments", "parameters": [{ "name": "status", "in": "query", "schema": { "type": "string" } }, { "name": "method", "in": "query", "schema": { "type": "string" } }, { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } }, { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } }], "responses": { "200": { "description": "Payments" } } },
+      "post": { "summary": "Record a manual payment (admin)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/api/payments/export/csv": { "get": { "summary": "Export payments as CSV (admin)", "responses": { "200": { "description": "CSV" } } } },
+    "/api/rates": {
+      "get": { "summary": "List parking rates", "responses": { "200": { "description": "Rates" } } },
+      "post": { "summary": "Create rate (admin)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/api/rates/{id}": { "put": { "summary": "Update rate (admin)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated" } } } },
+    "/api/users": {
+      "get": { "summary": "List users (admin)", "responses": { "200": { "description": "Users" } } },
+      "post": { "summary": "Create user (admin)", "responses": { "201": { "description": "Created" } } }
+    },
+    "/api/users/{id}": { "put": { "summary": "Update user (admin)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated" } } } },
+    "/api/settings": {
+      "get": { "summary": "Get settings", "responses": { "200": { "description": "Settings" } } },
+      "put": { "summary": "Update settings (admin)", "responses": { "200": { "description": "Updated" } } }
+    },
+    "/api/reports/daily": { "get": { "summary": "Daily entry report (admin)", "parameters": [{ "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } }], "responses": { "200": { "description": "Report" } } } },
+    "/api/reports/monthly": { "get": { "summary": "Monthly report (admin)", "responses": { "200": { "description": "Report" } } } },
+    "/api/reports/revenue": { "get": { "summary": "Revenue report (admin)", "responses": { "200": { "description": "Report" } } } },
+    "/api/reports/occupancy": { "get": { "summary": "Slot utilisation report (admin)", "responses": { "200": { "description": "Report" } } } },
+    "/api/reports/vehicles": { "get": { "summary": "Vehicle type report (admin)", "responses": { "200": { "description": "Report" } } } }
+  }
+}

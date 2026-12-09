@@ -1,0 +1,7 @@
+dist
+tests
+coverage
+.env
+.env.*
+*.md
+render.yaml
