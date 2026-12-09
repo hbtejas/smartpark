@@ -28,9 +28,9 @@ async function main() {
   });
   await prisma.user.upsert({
     where: { email: "staff@smartpark.com" },
-    update: {},
+    update: { name: "Tejas H B" },
     create: {
-      name: "Priya Patel",
+      name: "Tejas H B",
       email: "staff@smartpark.com",
       passwordHash,
       role: "STAFF",
