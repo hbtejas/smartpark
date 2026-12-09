@@ -94,11 +94,14 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
 export const remove = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = paramSchema.parse(req.params);
-    // Check if there is any active session
-    const activeSession = await prisma.parkingSession.findFirst({
-      where: { vehicleId: id, status: "ACTIVE" },
+    const vehicle = await prisma.vehicle.findUnique({
+      where: { id },
+      include: { sessions: { select: { status: true }, take: 1 } },
     });
-    if (activeSession) throw BadRequest("Cannot delete vehicle with active parking session");
+    if (!vehicle) throw NotFound("Vehicle not found");
+    if (vehicle.sessions.length > 0) {
+      throw BadRequest("Cannot delete a vehicle with parking history. Keep it for billing records.");
+    }
 
     await prisma.vehicle.delete({ where: { id } });
     ok(res, { message: "Vehicle deleted" });

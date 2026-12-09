@@ -76,8 +76,10 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
     const { id } = paramSchema.parse(req.params);
     const updateData = updateSchema.parse(req.body);
     if (updateData.floor || updateData.slotNumber) {
-      const floor = updateData.floor ?? (await prisma.parkingSlot.findUnique({ where: { id } }))!.floor;
-      const slotNumber = updateData.slotNumber ?? (await prisma.parkingSlot.findUnique({ where: { id } }))!.slotNumber;
+      const current = await prisma.parkingSlot.findUnique({ where: { id } });
+      if (!current) throw NotFound("Parking slot not found");
+      const floor = updateData.floor ?? current.floor;
+      const slotNumber = updateData.slotNumber ?? current.slotNumber;
       const conflict = await prisma.parkingSlot.findFirst({
         where: { floor, slotNumber, id: { not: id } },
       });
@@ -93,9 +95,14 @@ export const update = async (req: Request, res: Response, next: NextFunction) =>
 export const remove = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { id } = paramSchema.parse(req.params);
-    const slot = await prisma.parkingSlot.findUnique({ where: { id }, include: { sessions: { where: { status: "ACTIVE" } } } });
+    const slot = await prisma.parkingSlot.findUnique({
+      where: { id },
+      include: { sessions: { select: { status: true }, take: 1 } },
+    });
     if (!slot) throw NotFound("Parking slot not found");
-    if (slot.sessions.length > 0) throw BadRequest("Cannot delete slot with an active session");
+    if (slot.sessions.length > 0) {
+      throw BadRequest("Cannot delete a slot with parking history. Keep it for billing records.");
+    }
     await prisma.parkingSlot.delete({ where: { id } });
     ok(res, { message: "Slot deleted" });
   } catch (error) {

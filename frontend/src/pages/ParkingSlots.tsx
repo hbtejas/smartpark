@@ -192,7 +192,7 @@ export default function ParkingSlots() {
           setSelected(null);
         }}
         title="Delete parking slot"
-        message={`Delete slot ${deleteTarget?.slotNumber ?? ""}? This cannot be undone. Occupied slots are protected by the API.`}
+        message={`Delete slot ${deleteTarget?.slotNumber ?? ""}? This cannot be undone. Slots with parking history cannot be deleted because they are referenced by billing records.`}
         loading={deleteMutation.isPending}
       />
 

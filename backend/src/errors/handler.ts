@@ -55,6 +55,23 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
       res.status(404).json({ success: false, error: { message: "Record not found", code: "NOT_FOUND" } });
       return;
     }
+    if (err.code === "P2003") {
+      res.status(409).json({
+        success: false,
+        error: {
+          message: "This record is still referenced by other data and cannot be changed.",
+          code: "FOREIGN_KEY_CONSTRAINT",
+        },
+      });
+      return;
+    }
+    if (err.code === "P2000") {
+      res.status(400).json({
+        success: false,
+        error: { message: "A value is too long for its field", code: "VALUE_TOO_LONG" },
+      });
+      return;
+    }
   }
 
   // Log full details server-side only; never leak internals to the client.

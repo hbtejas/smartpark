@@ -157,7 +157,7 @@ export default function Vehicles() {
           setDeleteTarget(null);
         }}
         title="Delete vehicle"
-        message={`Delete ${deleteTarget?.registrationNumber ?? "this vehicle"}? Vehicles with an active session cannot be deleted.`}
+        message={`Delete ${deleteTarget?.registrationNumber ?? "this vehicle"}? Vehicles with parking history cannot be deleted, since their billing records must be kept.`}
         loading={remove.isPending}
       />
 
