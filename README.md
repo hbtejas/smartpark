@@ -105,14 +105,16 @@ cd frontend && npm test     # 12 tests (formatting, login, landing, API errors)
    - **Pooled** → `DATABASE_URL` (append `?sslmode=require&pgbouncer=true` if not present)
    - **Direct** → `DIRECT_URL` (used by `prisma migrate deploy`)
 
-### 2. API project (Vercel)
+### 2. Single Vercel project (services)
 
-- Import the repo, set **Root Directory = `backend`**.
-- Framework preset: *Other*.
-- Install Command: `npm install`
-- Build Command: `npx prisma generate && npx prisma migrate deploy`
-- Output: none (functions only). `backend/vercel.json` routes all requests to `api/index.ts`.
-- Environment variables:
+The root `vercel.json` deploys both apps as **services** in one project with one domain:
+
+- `backend/` → **backend** service (Express, entry `api/index.ts`), public at `/api/*` and `/health`.
+- `frontend/` → **frontend** service (Vite SPA), public at `/*`.
+
+Import the **repository root** (leave Root Directory empty) so Vercel reads the root `vercel.json`.
+
+Environment variables (Project → Settings → Environment Variables):
 
 | Key | Value |
 | --- | --- |
@@ -120,10 +122,17 @@ cd frontend && npm test     # 12 tests (formatting, login, landing, API errors)
 | `DIRECT_URL` | Neon direct URL |
 | `JWT_ACCESS_SECRET` | 64-char random |
 | `JWT_REFRESH_SECRET` | different 64-char random |
-| `FRONTEND_URL` | `https://<web-project>.vercel.app` |
+| `FRONTEND_URL` | `https://<project>.vercel.app` |
 | `NODE_ENV` | `production` |
 
-Verify `https://<api-project>.vercel.app/health` → `{"status":"ok"}` and `/api/docs`.
+`VITE_API_URL` is not required in services mode — the browser calls the same-origin `/api` rewrite. Local `npm run dev` still uses the Vite proxy (`/api` → `http://localhost:5000`, override with `BACKEND_DEV_URL`); under `vercel dev`, Vercel routes `/api` to the backend service.
+
+The backend service build runs `npx prisma generate && npm run build`. Apply migrations once against Neon (not during the build):
+
+```bash
+cd backend
+DATABASE_URL="<direct url>" DIRECT_URL="<direct url>" npx prisma migrate deploy
+```
 
 **Bootstrap the admin once** (from your machine, against Neon):
 
@@ -133,32 +142,25 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='at-least-12-chars' ADMIN_NAME='Owner
 DATABASE_URL="<direct url>" DIRECT_URL="<direct url>" npm run prisma:seed:prod
 ```
 
-### 3. Web project (Vercel)
+### 3. Local services run
 
-- Import the same repo, **Root Directory = `frontend`**.
-- Framework preset: Vite (build `npm run build`, output `dist`; `vercel.json` handles SPA rewrites).
-- Environment variables:
+```bash
+npx vercel dev
+```
 
-| Key | Value |
-| --- | --- |
-| `VITE_API_URL` | `https://<api-project>.vercel.app/api` |
-| `NODE_OPTIONS` | `--max-old-space-size=4096` |
-
-Redeploy after adding env vars (Vite inlines `VITE_*` at build time).
+`vercel dev` runs both services together and routes `/api/*` to the backend. Use `npx vercel dev --local` to avoid cloud authentication.
 
 ### 4. Post-deploy checks
 
 - `/` landing renders; `/login` signs in with the bootstrapped admin.
-- Browser devtools → Application → Cookies: `access_token` and `refresh_token` are `HttpOnly; Secure; SameSite=None`.
-- `/dashboard` loads live data; deep-link refresh works.
+- `/dashboard` loads live data; deep-link refresh works (Vite SPA fallback).
 - Staff account sees no admin nav and gets `403` from `/api/users`.
 - `/api/docs` and `/health` return 200.
 
 ### Cookies & CORS notes
 
-- Production cookies require HTTPS; `SameSite=None` is set automatically when `NODE_ENV=production`.
-- `FRONTEND_URL` must exactly match the web origin (scheme + host, no trailing slash) or CORS fails.
-- Some browsers restrict third-party cookies on `*.vercel.app`. If login does not persist, use custom domains, or proxy `/api/*` from the web project to the API project so cookies become first-party.
+- Because the SPA and API share one domain, `/api` calls are same-origin and first-party; `SameSite=None` is still set when `NODE_ENV=production`.
+- `FRONTEND_URL` only matters for cross-origin requests (e.g. preview URLs). It must exactly match the browser origin or CORS will fail.
 
 ---
 
